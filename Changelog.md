@@ -5,6 +5,8 @@
 ### Changed
 - `Heads::find` returns `Result<Option<&Head>, ClientError>`, with an error when several outputs
   match. Breaking change for library users, who previously got an `Option<&Head>`.
+- `wl_config::Relation` and `wl_config::Alignment` implement `FromStr` instead of `TryFrom<&str>`.
+  Breaking change for library users: use `"left-of".parse::<Relation>()`.
 
 ### Fixed
 - An output expression matching several outputs (`dell` with two Dell monitors) picking a different
