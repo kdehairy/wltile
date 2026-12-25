@@ -20,9 +20,9 @@ use crate::{
 /// # Errors
 ///
 /// Returns a [`ClientError`] if a target or its reference output is not
-/// connected, if an output has no current mode to compute geometry from, if the
-/// requested relations do not describe a resolvable layout, or if the
-/// compositor rejects the configuration.
+/// connected, if either matches several outputs, if an output has no current
+/// mode to compute geometry from, if the requested relations do not describe a
+/// resolvable layout, or if the compositor rejects the configuration.
 ///
 /// # Panics
 ///
@@ -42,12 +42,12 @@ pub fn exec(config: &Config, client: &wlr_client::Client) -> Result<(), ClientEr
             continue;
         };
         let ref_head = heads
-            .find(position.reference())
+            .find(position.reference())?
             .ok_or("reference output does not exist")?;
         layout_graph.ensure_node(Node::try_from(ref_head)?);
 
         let target_head = heads
-            .find(&target.name)
+            .find(&target.name)?
             .ok_or("target output does not exist")?;
         layout_graph.add_edge_with_target(
             ref_head.name(),
@@ -64,7 +64,7 @@ pub fn exec(config: &Config, client: &wlr_client::Client) -> Result<(), ClientEr
     let mut head_requests: Vec<HeadUpdateRequest> = Vec::with_capacity(layout_graph.len());
     for (node, _) in &layout_graph {
         head_requests.push(HeadUpdateRequest {
-            head_id: heads.find(&node.name).unwrap().id(),
+            head_id: heads.get(&node.name).unwrap().id(),
             position: Some(node.position),
             mode_id: None,
             scale: None,

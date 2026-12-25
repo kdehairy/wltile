@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             trace!("cli command: show {output}");
             let client = Client::new()?;
             let heads = client.heads()?;
-            let head = heads.find(&output).ok_or("output does not exist")?;
+            let head = heads.find(&output)?.ok_or("output does not exist")?;
             print::show_output::exec(head);
             Ok(())
         }

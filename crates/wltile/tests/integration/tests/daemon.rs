@@ -457,6 +457,54 @@ scale = 2
     );
 }
 
+/// An ambiguous section only costs itself: the others still apply. Headless
+/// outputs report no make or serial number to share, so the empty expression,
+/// which matches every output, stands in for a make two monitors have in common.
+#[test]
+fn daemon_skips_an_ambiguous_section_and_applies_the_others() {
+    let mut comp = Compositor::new();
+    let h1 = comp.add_output();
+    let h2 = comp.add_output();
+
+    let config_path = comp.write_config(&format!(
+        r#"
+[""]
+scale = 3
+
+[{h1}]
+scale = 2
+"#,
+    ));
+    let daemon = comp.spawn_daemon(&config_path);
+
+    let logged = daemon.wait_for_log(RELOAD_TIMEOUT, |log| {
+        log.contains("matches several outputs") && log.contains("skipping this section")
+    });
+    assert!(
+        logged,
+        "expected the daemon to log the ambiguous section, log:\n{}",
+        daemon.log(),
+    );
+
+    let applied = comp.reload_until(&daemon, RELOAD_TIMEOUT, |outputs| {
+        (find_output(outputs, &h1).scale - 2.0).abs() < 0.01
+    });
+    assert!(
+        applied,
+        "expected the daemon to apply the [{h1}] section, final outputs: {:?}, log:\n{}",
+        comp.outputs(),
+        daemon.log(),
+    );
+    let outputs = comp.outputs();
+    let h2 = find_output(&outputs, &h2);
+    assert!(
+        (h2.scale - 1.0).abs() < 0.01,
+        "expected the ambiguous section not to touch {}, got scale {}",
+        h2.name,
+        h2.scale,
+    );
+}
+
 // Starting before the compositor exists is the normal case for a daemon brought
 // up by a session's service manager, and a compositor that is restarting looks
 // the same from here: nothing to connect to, for a while.

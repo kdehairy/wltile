@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+- `Heads::find` returns `Result<Option<&Head>, ClientError>`, with an error when several outputs
+  match. Breaking change for library users, who previously got an `Option<&Head>`.
+
+### Fixed
+- An output expression matching several outputs (`dell` with two Dell monitors) picking a different
+  one from run to run. `set`, `position` and `show` now fail, naming the matches; the daemon logs it
+  and skips that section only.
+- An exact name or serial number losing to another output whose make contains the same text. A name
+  is matched first, then a serial number, then a make.
+
 ## [v1.4.0]
 Released with `wltile-core` v0.2.0.
 

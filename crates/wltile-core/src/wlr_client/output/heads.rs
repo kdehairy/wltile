@@ -31,17 +31,49 @@ impl Heads {
         self.heads.values().collect()
     }
 
+    /// The output with exactly this name.
+    pub(crate) fn get(&self, name: &str) -> Option<&Head> {
+        self.heads.get(name)
+    }
+
     /// Finds an output by its name (`eDP-1`), its serial number, or a
-    /// case-insensitive substring of its make (`dell`).
+    /// case-insensitive substring of its make (`dell`), in that order: a make
+    /// is only considered when no name or serial number matches exactly.
     ///
-    /// If more than one output matches, any one of them may be returned.
-    #[must_use]
-    pub fn find(&self, expr: &str) -> Option<&Head> {
-        self.heads().into_iter().find(|&head| {
-            head.serial_number() == expr
-                || head.name() == expr
-                || head.make().to_lowercase().contains(&expr.to_lowercase())
-        })
+    /// Returns `Ok(None)` if no output matches.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClientError`] naming the candidates if `expr` is the serial
+    /// number of several outputs, or part of the make of several outputs.
+    pub fn find(&self, expr: &str) -> Result<Option<&Head>, ClientError> {
+        if let Some(head) = self.get(expr) {
+            return Ok(Some(head));
+        }
+        if let Some(head) = self.find_unique(expr, |head| head.serial_number() == expr)? {
+            return Ok(Some(head));
+        }
+        let make = expr.to_lowercase();
+        self.find_unique(expr, |head| head.make().to_lowercase().contains(&make))
+    }
+
+    /// The only output `matches` accepts, or an error if it accepts several.
+    /// `expr` is what the user asked for, quoted in that error.
+    fn find_unique(
+        &self,
+        expr: &str,
+        matches: impl Fn(&Head) -> bool,
+    ) -> Result<Option<&Head>, ClientError> {
+        let found: Vec<&Head> = self.heads.values().filter(|head| matches(head)).collect();
+        if found.len() > 1 {
+            let mut names: Vec<&str> = found.iter().map(|head| head.name()).collect();
+            names.sort_unstable();
+            return Err(ClientError::general(format!(
+                "'{expr}' matches several outputs: {}; use an output name or a unique serial number",
+                names.join(", ")
+            )));
+        }
+        Ok(found.first().copied())
     }
 }
 
@@ -288,5 +320,109 @@ impl Display for Head {
             size,
             self.position()
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Head, Heads, Point, Transform};
+
+    /// A snapshot of outputs given as `(name, serial number, make)`.
+    fn heads(outputs: &[(&str, &str, &str)]) -> Heads {
+        let mut heads = Heads::default();
+        for &(name, serial_number, make) in outputs {
+            heads.insert(
+                name.to_string(),
+                Head {
+                    id: 0,
+                    name: name.to_string(),
+                    description: String::new(),
+                    physical_size: Point::default(),
+                    current_mode: None,
+                    modes: Vec::new(),
+                    enabled: true,
+                    position: Point::default(),
+                    make: make.to_string(),
+                    model: String::new(),
+                    serial_number: serial_number.to_string(),
+                    scale: 1.0,
+                    transform: Transform::Normal,
+                },
+            );
+        }
+        heads
+    }
+
+    /// The name of the output `expr` finds, if any.
+    fn found<'a>(heads: &'a Heads, expr: &str) -> Option<&'a str> {
+        heads
+            .find(expr)
+            .unwrap_or_else(|err| panic!("`{expr}` should not be ambiguous: {err}"))
+            .map(Head::name)
+    }
+
+    /// The message `expr` is rejected with.
+    fn rejection(heads: &Heads, expr: &str) -> String {
+        match heads.find(expr) {
+            Ok(head) => panic!(
+                "`{expr}` should be ambiguous, but found {:?}",
+                head.map(Head::name)
+            ),
+            Err(err) => err.to_string(),
+        }
+    }
+
+    #[test]
+    fn an_exact_name_wins_over_a_serial_number_and_a_make() {
+        let heads = heads(&[
+            ("DP-1", "A1", "Dell Inc."),
+            ("DP-2", "DP-1", "Dell Inc."),
+            ("DP-3", "A3", "Maker of DP-1"),
+        ]);
+        assert_eq!(Some("DP-1"), found(&heads, "DP-1"));
+    }
+
+    #[test]
+    fn an_exact_serial_number_wins_over_a_make() {
+        let heads = heads(&[("DP-1", "A1", "dell"), ("DP-2", "dell", "Lenovo")]);
+        assert_eq!(Some("DP-2"), found(&heads, "dell"));
+    }
+
+    #[test]
+    fn a_make_matches_on_a_substring_in_any_case() {
+        let heads = heads(&[("DP-1", "A1", "Dell Inc."), ("eDP-1", "", "Lenovo")]);
+        assert_eq!(Some("DP-1"), found(&heads, "dELL"));
+    }
+
+    #[test]
+    fn nothing_matching_is_not_an_error() {
+        let heads = heads(&[("DP-1", "A1", "Dell Inc.")]);
+        assert_eq!(None, found(&heads, "samsung"));
+    }
+
+    #[test]
+    fn a_make_shared_by_several_outputs_is_rejected_naming_them_in_order() {
+        let heads = heads(&[
+            ("DP-3", "A3", "Dell Inc."),
+            ("DP-1", "A1", "Dell Inc."),
+            ("eDP-1", "", "Lenovo"),
+            ("DP-2", "A2", "Dell Inc."),
+        ]);
+        let err = rejection(&heads, "dell");
+        assert!(err.contains("'dell'"), "{err} should quote the expression");
+        assert!(
+            err.contains(": DP-1, DP-2, DP-3;"),
+            "{err} should name exactly the matches, sorted"
+        );
+    }
+
+    #[test]
+    fn a_serial_number_shared_by_several_outputs_is_rejected_naming_them() {
+        let heads = heads(&[("DP-2", "0x01", "Dell Inc."), ("DP-1", "0x01", "Lenovo")]);
+        let err = rejection(&heads, "0x01");
+        assert!(
+            err.contains(": DP-1, DP-2;"),
+            "{err} should name the matches"
+        );
     }
 }
