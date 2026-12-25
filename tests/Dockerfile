@@ -8,7 +8,7 @@ RUN pacman -Syu --noconfirm \
         sway \
 				swaybg \
         wtype \
-    && pacman -Scc --noconfirm
+    && rm -rf /var/cache/pacman/pkg/*
 
 # sway refuses to run as root; create a dedicated test user.
 RUN useradd -m -u 1000 testuser

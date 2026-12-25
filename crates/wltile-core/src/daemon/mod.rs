@@ -23,8 +23,8 @@ use tracing::{debug, error, info, trace, warn};
 
 use crate::{
     functions,
-    wl_config::Config,
-    wlr_client::{self, Client},
+    wl_config::{Config, Target},
+    wlr_client::{self, Client, errors::ClientError, output::heads::Heads},
 };
 
 /// Runs the daemon event loop: applies `config_file` whenever the compositor
@@ -251,6 +251,22 @@ fn apply_guarded(reload: impl FnOnce()) -> Result<(), String> {
     })
 }
 
+/// Whether every output `target` refers to — its own, and its position's
+/// reference if it has one — is connected.
+///
+/// # Errors
+///
+/// Returns an error if either of them matches several outputs.
+fn is_applicable(target: &Target, heads: &Heads) -> Result<bool, ClientError> {
+    if heads.find(&target.name)?.is_none() {
+        return Ok(false);
+    }
+    match target.position.as_ref() {
+        Some(position) => Ok(heads.find(position.reference())?.is_some()),
+        None => Ok(true),
+    }
+}
+
 fn reload_configs(config_file: &Path, client: &Client) {
     trace!("Config file reloading...");
     let config = match Config::try_from(config_file) {
@@ -279,15 +295,12 @@ fn reload_configs(config_file: &Path, client: &Client) {
         };
         drop(cur_configs);
         for target in config.targets() {
-            if heads.find(&target.name).is_some() {
-                if let Some(pos) = target.position.as_ref()
-                    && heads.find(pos.reference()).is_some()
-                {
-                    filtered_config.add_target(target.clone());
-                }
-                if target.position.is_none() {
-                    filtered_config.add_target(target.clone());
-                }
+            // An ambiguous section is dropped here because `set_property` and
+            // `position` would refuse the whole config over it.
+            match is_applicable(target, &heads) {
+                Ok(true) => filtered_config.add_target(target.clone()),
+                Ok(false) => {}
+                Err(err) => error!("[{}]: {err}; skipping this section", target.name),
             }
         }
     }

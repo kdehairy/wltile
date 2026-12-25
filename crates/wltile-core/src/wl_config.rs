@@ -4,7 +4,7 @@
 //! [`position`](crate::position) for the [`Position`] of each target, and
 //! with [`set_property`](crate::set_property) for everything else.
 
-use std::fmt::Display;
+use std::{fmt::Display, str::FromStr};
 
 /// The axis a [`Relation`] places along, or an [`Alignment`] lines edges up on.
 ///
@@ -44,11 +44,11 @@ pub enum Relation {
     BottomOf,
 }
 
-impl TryFrom<&str> for Relation {
-    type Error = String;
+impl FromStr for Relation {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
             "left-of" => Ok(Self::LeftOf),
             "right-of" => Ok(Self::RightOf),
             "top-of" => Ok(Self::TopOf),
@@ -115,11 +115,11 @@ pub enum Alignment {
     AlignLeft,
 }
 
-impl TryFrom<&str> for Alignment {
-    type Error = String;
+impl FromStr for Alignment {
+    type Err = String;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
             "align-bottom" => Ok(Self::AlignBottom),
             "align-top" => Ok(Self::AlignTop),
             "align-right" => Ok(Self::AlignRight),
@@ -227,7 +227,7 @@ impl TryFrom<String> for Position {
     fn try_from(value: String) -> Result<Self, Self::Error> {
         let mut iter = value.split_whitespace();
         let relation: Relation = match iter.next() {
-            Some(rel) => Relation::try_from(rel)?,
+            Some(rel) => rel.parse()?,
             None => return Err(String::from("Missing relation")),
         };
 
@@ -237,7 +237,7 @@ impl TryFrom<String> for Position {
         };
 
         let alignment: Alignment = match iter.next() {
-            Some(align) => Alignment::try_from(align)?,
+            Some(align) => align.parse()?,
             None => return Err(String::from("Missing alignment")),
         };
 

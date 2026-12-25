@@ -42,8 +42,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`Heads::find` looks an output up by its name (`eDP-1`), its serial number, or a
-case-insensitive substring of its make (`dell`).
+`Heads::find` looks an output up by its name (`eDP-1`), then its serial number, then a
+case-insensitive substring of its make (`dell`). It returns an error naming the candidates if
+several outputs match.
 
 ## Position outputs
 Describe the layout you want as a `Config` of `Target`s, then apply it:

@@ -15,15 +15,16 @@ use crate::{
 /// # Errors
 ///
 /// Returns a [`ClientError`] if a target names an output that is not connected,
-/// if a mode index is out of range for its output, if a rotation is not a
-/// multiple of 90 degrees, or if the compositor rejects the configuration.
+/// if it matches several outputs, if a mode index is out of range for its
+/// output, if a rotation is not a multiple of 90 degrees, or if the compositor
+/// rejects the configuration.
 pub fn exec(config: &Config, client: &Client) -> Result<(), ClientError> {
     let mut head_requests: Vec<HeadUpdateRequest> = Vec::with_capacity(config.targets().len());
     let configs = client.configurations_read_lock();
     let heads = configs.read().heads()?;
     for target in config.targets() {
         let target_head = heads
-            .find(&target.name)
+            .find(&target.name)?
             .ok_or("target output does not exist")?;
 
         let mut mode_id = None;

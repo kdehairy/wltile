@@ -226,6 +226,11 @@ position = "<relation> <reference_output> <alignment>" #optinal
 section and skips that reload, applying nothing. Unlike the command line, the config file
 has no default alignment: all three tokens are required.
 
+Outputs are matched as on the command line: by exact name, then exact serial number, then
+partial make. If a section's output or reference matches several connected outputs (`dell`
+with two Dell monitors), the daemon logs the candidates and skips that section. Use a name or
+a serial number to tell them apart.
+
 Example config file:
 ```toml
 # this laptop
