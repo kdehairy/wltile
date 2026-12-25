@@ -2,8 +2,9 @@
 
 ## [Unreleased]
 
-## [v1.5.0]
-Released with `wltile-core` v0.3.0.
+## [v1.7.0]
+Released with `wltile-core` v0.5.0. Versions 1.5.0 and 1.6.0 of `wltile`, and 0.3.0 and 0.4.0 of
+`wltile-core`, were skipped and never published.
 
 ### Changed
 - `Heads::find` returns `Result<Option<&Head>, ClientError>`, with an error when several outputs
@@ -158,8 +159,8 @@ Released with `wltile-core` v0.2.0.
 - position two displays relative to each other either left or right.
 - while positioning the displays, align them to bottom or top.
 
-[unreleased]: https://github.com/kdehairy/wltile/compare/v1.5.0...main
-[v1.5.0]: https://github.com/kdehairy/wltile/compare/v1.4.0...v1.5.0
+[unreleased]: https://github.com/kdehairy/wltile/compare/v1.7.0...main
+[v1.7.0]: https://github.com/kdehairy/wltile/compare/v1.4.0...v1.7.0
 [v1.4.0]: https://github.com/kdehairy/wltile/compare/v1.3.3...v1.4.0
 [v1.3.3]: https://github.com/kdehairy/wltile/compare/v1.3.2...v1.3.3
 [v1.3.2]: https://github.com/kdehairy/wltile/compare/v1.3.1...v1.3.2
