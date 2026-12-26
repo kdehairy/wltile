@@ -72,7 +72,8 @@ pub enum Commands {
         #[arg(value_name = "PROPERTY")]
         property: Property,
 
-        #[arg(value_name = "VALUE")]
+        // Negative numbers are rotations here, not options.
+        #[arg(value_name = "VALUE", allow_negative_numbers = true)]
         value: String,
     },
     #[command(
@@ -420,6 +421,25 @@ mod tests {
                 assert_eq!(value, "2");
             }
             _ => panic!("expected the Set command"),
+        }
+    }
+
+    #[test]
+    fn parses_set_with_a_negative_value() {
+        // The `--` form is what older versions required, so it has to keep working.
+        for args in [
+            &["wltile", "set", "HDMI-1", "rotation", "-90"][..],
+            &["wltile", "set", "HDMI-1", "rotation", "--", "-90"][..],
+        ] {
+            match parse(args).command {
+                Commands::Set {
+                    property, value, ..
+                } => {
+                    assert_eq!(property, Property::Rotation, "{args:?}");
+                    assert_eq!(value, "-90", "{args:?}");
+                }
+                _ => panic!("expected the Set command"),
+            }
         }
     }
 
