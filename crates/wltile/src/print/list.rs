@@ -47,7 +47,7 @@ fn print_physical_size(head: &Head) {
 fn print_refresh(head: &Head) {
     match head.mode() {
         Some(mode) => println!(
-            "\tRefresh Rate: {} kHz",
+            "\tRefresh Rate: {} Hz",
             f64::from(mode.refresh()).div(1000_f64).round()
         ),
         None => println!("\tRefresh Rate: N/A"),

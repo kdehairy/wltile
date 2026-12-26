@@ -11,6 +11,10 @@
 - `wltile set <output> rotation -90` being rejected as an unknown option unless written as `-- -90`.
 - `wltile daemon` refusing to start after an earlier daemon had stopped, until its pid file was
   deleted by hand. The file is removed on shutdown, and one left behind by a crash is ignored.
+- `wltile daemon --help` and the README leaving the `wltile` directory out of the default config and
+  log paths.
+- `wltile list` and `wltile show` labelling refresh rates as kHz instead of Hz. Scripts that match on
+  the unit need updating.
 
 ## [v1.7.0]
 Released with `wltile-core` v0.5.0. Versions 1.5.0 and 1.6.0 of `wltile`, and 0.3.0 and 0.4.0 of

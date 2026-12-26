@@ -48,12 +48,12 @@ $ wltile list
 eDP-1:
 	Make: Lenovo Group Limited 0x414B
 	Size: 2880 x 1800 scale: 2
-	Refresh Rate: 120 kHz
+	Refresh Rate: 120 Hz
 	Position: (3440, 540)
 DP-2:
 	Make: Dell Inc. DELL S3423DWC
 	Size: 3440 x 1440 scale: 1
-	Refresh Rate: 60 kHz
+	Refresh Rate: 60 Hz
 	Position: (0, 0)
 ```
 
@@ -84,22 +84,22 @@ Size: 2880 x 1800
 Scale: 2
 Transform: 0
 Physical Size: 300 x 190 mm
-Refresh Rate: 120 kHz
+Refresh Rate: 120 Hz
 Position: (0, 0)
 Modes:
-        > 0. 2880 x 1800 @ 120 kHz (*)
-          1. 2880 x 1800 @ 60 kHz
-          2. 1920 x 1200 @ 120 kHz
-          3. 1920 x 1080 @ 120 kHz
-          4. 1600 x 1200 @ 120 kHz
-          5. 1680 x 1050 @ 120 kHz
-          6. 1440 x 900 @ 120 kHz
-          7. 1280 x 1024 @ 120 kHz
-          8. 1280 x 800 @ 120 kHz
-          9. 1280 x 720 @ 120 kHz
-          10. 1024 x 768 @ 120 kHz
-          11. 800 x 600 @ 120 kHz
-          12. 640 x 480 @ 120 kHz
+        > 0. 2880 x 1800 @ 120 Hz (*)
+          1. 2880 x 1800 @ 60 Hz
+          2. 1920 x 1200 @ 120 Hz
+          3. 1920 x 1080 @ 120 Hz
+          4. 1600 x 1200 @ 120 Hz
+          5. 1680 x 1050 @ 120 Hz
+          6. 1440 x 900 @ 120 Hz
+          7. 1280 x 1024 @ 120 Hz
+          8. 1280 x 800 @ 120 Hz
+          9. 1280 x 720 @ 120 Hz
+          10. 1024 x 768 @ 120 Hz
+          11. 800 x 600 @ 120 Hz
+          12. 640 x 480 @ 120 Hz
 ```
 Modes format is as following: `<ordinal> <resolution> @ <refresh rate> <prefered mode>`.
 The `<ordinal>` is used later to refer to the mode in other operations (for
@@ -161,22 +161,22 @@ Size: 2880 x 1800
 Scale: 2
 Transform: 0
 Physical Size: 300 x 190 mm
-Refresh Rate: 120 kHz
+Refresh Rate: 120 Hz
 Position: (0, 0)
 Modes:
-        > 0. 2880 x 1800 @ 120 kHz (*)
-          1. 2880 x 1800 @ 60 kHz
-          2. 1920 x 1200 @ 120 kHz
-          3. 1920 x 1080 @ 120 kHz
-          4. 1600 x 1200 @ 120 kHz
-          5. 1680 x 1050 @ 120 kHz
-          6. 1440 x 900 @ 120 kHz
-          7. 1280 x 1024 @ 120 kHz
-          8. 1280 x 800 @ 120 kHz
-          9. 1280 x 720 @ 120 kHz
-          10. 1024 x 768 @ 120 kHz
-          11. 800 x 600 @ 120 kHz
-          12. 640 x 480 @ 120 kHz
+        > 0. 2880 x 1800 @ 120 Hz (*)
+          1. 2880 x 1800 @ 60 Hz
+          2. 1920 x 1200 @ 120 Hz
+          3. 1920 x 1080 @ 120 Hz
+          4. 1600 x 1200 @ 120 Hz
+          5. 1680 x 1050 @ 120 Hz
+          6. 1440 x 900 @ 120 Hz
+          7. 1280 x 1024 @ 120 Hz
+          8. 1280 x 800 @ 120 Hz
+          9. 1280 x 720 @ 120 Hz
+          10. 1024 x 768 @ 120 Hz
+          11. 800 x 600 @ 120 Hz
+          12. 640 x 480 @ 120 Hz
 
 # set the desired mode using shown ordinal
 $ wltile set DP-2 mode 3
@@ -198,9 +198,9 @@ $ wltile set DP-2 active true
 wltile daemon [OPTIONS]
 
 Options:
-  -c, --config <CONFIG>  config file path. default: ${XDG_CONFIG_HOME}/config.toml
-  -l, --log <LOG>        log file path. default:  ${XDG_STATE_HOME}/logs.log
-  -e, --err <ERR>        error log file path. default:  ${XDG_STATE_HOME}/errors.log
+  -c, --config <CONFIG>  config file path. default: ${XDG_CONFIG_HOME}/wltile/config.toml
+  -l, --log <LOG>        log file path. default: ${XDG_STATE_HOME}/wltile/logs.log
+  -e, --err <ERR>        error log file path. default: ${XDG_STATE_HOME}/wltile/errors.log
   -d, --systemd          If the daemon is managed by systemd
   -h, --help             Print help
 ```

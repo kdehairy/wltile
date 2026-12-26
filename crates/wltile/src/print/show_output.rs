@@ -35,7 +35,7 @@ fn print_mode(mode: &Mode, index: usize, current: bool) {
     let current = if current { "\t>" } else { "\t " };
     let prefered = if mode.prefered() { "(*)" } else { "" };
     println!(
-        "{} {}. {} x {} @ {} kHz {}",
+        "{} {}. {} x {} @ {} Hz {}",
         current,
         index,
         mode.size().0,
@@ -58,7 +58,7 @@ fn print_physical_size(head: &Head) {
 fn print_refresh(head: &Head) {
     match head.mode() {
         Some(mode) => println!(
-            "Refresh Rate: {} kHz",
+            "Refresh Rate: {} Hz",
             f64::from(mode.refresh()).div(1000_f64).round()
         ),
         None => println!("Refresh Rate: N/A"),
