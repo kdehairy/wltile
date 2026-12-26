@@ -83,7 +83,7 @@ pub enum Commands {
             value_name = "CONFIG",
             long = "config",
             short = 'c',
-            help = "config file path. default: ${XDG_CONFIG_HOME}/config.toml",
+            help = "config file path. default: ${XDG_CONFIG_HOME}/wltile/config.toml",
             required = false
         )]
         config: Option<String>,
@@ -91,7 +91,7 @@ pub enum Commands {
             value_name = "LOG",
             long = "log",
             short = 'l',
-            help = "log file path. default:  ${XDG_STATE_HOME}/logs.log",
+            help = "log file path. default: ${XDG_STATE_HOME}/wltile/logs.log",
             required = false
         )]
         log: Option<String>,
@@ -99,7 +99,7 @@ pub enum Commands {
             value_name = "ERR",
             long = "err",
             short = 'e',
-            help = "error log file path. default:  ${XDG_STATE_HOME}/errors.log",
+            help = "error log file path. default: ${XDG_STATE_HOME}/wltile/errors.log",
             required = false
         )]
         err_log: Option<String>,
