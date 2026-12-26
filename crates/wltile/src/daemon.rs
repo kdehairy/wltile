@@ -12,12 +12,14 @@
 use std::env;
 use std::fs;
 use std::fs::File;
+use std::fs::TryLockError;
 use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 
 use daemonize::Daemonize;
 use tracing::debug;
+use tracing::warn;
 
 /// Where the config file comes from when `--config` is left out, spelled the way
 /// the user would have to write it out.
@@ -122,23 +124,30 @@ pub(crate) fn run(
 
     if systemd {
         debug!("systemd managed daemon: {}", pid.display());
-    } else {
-        refuse_a_second_daemon(&pid)?;
-        // Both logs are opened here rather than left to `daemonize`: a log path
-        // that cannot be written to is a message on the terminal that launched the
-        // daemon, not a panic in a detached process that has nowhere left to put
-        // one.
-        let daemonize = Daemonize::new()
-            .pid_file(pid)
-            .chown_pid_file(true)
-            .working_directory(env::temp_dir())
-            .stdout(open_log(&log)?)
-            .stderr(open_log(&err)?);
-
-        daemonize.start()?;
+        return wltile_core::daemon::daemon_main(config);
     }
 
-    wltile_core::daemon::daemon_main(config)
+    refuse_a_second_daemon(&pid)?;
+    // Both logs are opened here rather than left to `daemonize`: a log path
+    // that cannot be written to is a message on the terminal that launched the
+    // daemon, not a panic in a detached process that has nowhere left to put
+    // one.
+    let daemonize = Daemonize::new()
+        .pid_file(&pid)
+        .chown_pid_file(true)
+        .working_directory(env::temp_dir())
+        .stdout(open_log(&log)?)
+        .stderr(open_log(&err)?);
+
+    daemonize.start()?;
+
+    let outcome = wltile_core::daemon::daemon_main(config);
+    // Only tidying up, so that nobody signals a pid that is no longer ours: a file
+    // that stays behind does not get in the way of the next start.
+    if let Err(err) = fs::remove_file(&pid) {
+        warn!("failed to remove the pid file '{}': {err}", pid.display());
+    }
+    outcome
 }
 
 /// The config file under `$XDG_CONFIG_HOME`, created empty on a first run.
@@ -170,21 +179,38 @@ fn default_config(dirs: &xdg::BaseDirectories) -> Result<PathBuf, Box<dyn std::e
     Ok(path)
 }
 
-/// Refuses to start while a pid file is around, which may belong to a daemon that
-/// is still running.
+/// Refuses to start while another daemon is running.
+///
+/// `daemonize` keeps the pid file locked for as long as the daemon lives, and the
+/// kernel drops that lock however the daemon ends. So the lock is what tells a
+/// running daemon from a file left behind by a crash; the pid in the file does
+/// not, as it may have been reused by another process since.
 ///
 /// # Errors
 ///
-/// Errors naming `pid` when it exists.
+/// Errors naming `pid` when a running daemon holds it, or when it cannot be
+/// checked.
 fn refuse_a_second_daemon(pid: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    if is_file(pid) {
-        Err(format!(
-            "a pid file exists which might belong to an already running daemon. Please make sure \
-             the daemon is stopped and the file is cleaned first: {}",
+    let file = match File::open(pid) {
+        Ok(file) => file,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => Err(format!(
+            "failed to open the pid file '{}': {err}",
             pid.display()
-        ))?;
+        ))?,
+    };
+    match file.try_lock() {
+        // Closing the file releases the lock again, for `daemonize` to take.
+        Ok(()) => Ok(()),
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "a daemon is already running; it holds the pid file '{}'",
+            pid.display()
+        ))?,
+        Err(TryLockError::Error(err)) => Err(format!(
+            "failed to check the lock on the pid file '{}': {err}",
+            pid.display()
+        ))?,
     }
-    Ok(())
 }
 
 /// Opens a file for the daemon to log into, truncating what is already there.
@@ -423,21 +449,29 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_second_daemon_while_its_pid_file_lives() {
+    fn refuses_a_second_daemon_only_while_the_pid_file_is_locked() {
         let root = scratch("wltile-daemon-pid-file");
         let pid = root.join("daemon.pid");
 
         refuse_a_second_daemon(&pid).expect("no pid file, nothing to refuse");
 
         fs::write(&pid, "999999999").expect("failed to seed a pid file");
+        refuse_a_second_daemon(&pid).expect("an unlocked pid file is a leftover");
+
+        // What `daemonize` does for a running daemon.
+        let held = fs::File::open(&pid).expect("failed to open the pid file");
+        held.lock().expect("failed to lock the pid file");
         let err = refuse_a_second_daemon(&pid)
-            .expect_err("a pid file may belong to a running daemon")
+            .expect_err("a locked pid file belongs to a running daemon")
             .to_string();
         assert!(err.contains("pid file"), "{err} should say what it found");
         assert!(
             err.contains(&pid.display().to_string()),
-            "{err} should name the file to clean up"
+            "{err} should name the file"
         );
+
+        drop(held);
+        refuse_a_second_daemon(&pid).expect("the lock goes away with its holder");
 
         let _ = fs::remove_dir_all(&root);
     }

@@ -4,6 +4,7 @@ use std::time::Duration;
 use super::find_output;
 use crate::harness::Compositor;
 use crate::harness::Pending;
+use crate::harness::poll_until;
 
 const RELOAD_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a waiting daemon gets to notice a compositor that appears: by the
@@ -354,7 +355,9 @@ fn daemon_exits_gracefully_on_sigterm() {
 }
 
 #[test]
-fn daemon_second_start_fails_when_pid_file_exists() {
+fn daemon_pid_file_blocks_a_second_start_only_while_the_daemon_runs() {
+    const STALE_PID: libc::pid_t = 999_999_999;
+
     let comp = Compositor::new();
 
     let config_path = comp.write_config("");
@@ -363,37 +366,66 @@ fn daemon_second_start_fails_when_pid_file_exists() {
     // it: $XDG_RUNTIME_DIR/wltile/daemon.pid.
     let wltile_runtime_dir = comp.runtime_dir().join("wltile");
     fs::create_dir_all(&wltile_runtime_dir).expect("failed to create runtime subdir");
-    fs::write(wltile_runtime_dir.join("daemon.pid"), "999999999")
-        .expect("failed to seed stale pid file");
+    let pid_file = wltile_runtime_dir.join("daemon.pid");
+    fs::write(&pid_file, STALE_PID.to_string()).expect("failed to seed stale pid file");
 
     // Isolate XDG_STATE_HOME so the (non-systemd) startup path's log/error
-    // file placement doesn't touch the real user's state directory. The pid
-    // file guard runs before any of that is used, so this never actually
-    // gets written to.
+    // files don't touch the real user's state directory.
     let state_home = comp.runtime_dir().join("state");
 
-    let out = comp.run_wltile_with_env(
-        &[
-            "daemon",
-            "--config",
-            config_path.to_str().expect("config path must be utf-8"),
-        ],
-        &[(
-            "XDG_STATE_HOME",
-            state_home.to_str().expect("state home must be utf-8"),
-        )],
-    );
+    // Without `--systemd` the daemon detaches, so this returns once it has and
+    // the pid file is the only handle on it.
+    let start = || {
+        comp.run_wltile_with_env(
+            &[
+                "daemon",
+                "--config",
+                config_path.to_str().expect("config path must be utf-8"),
+            ],
+            &[(
+                "XDG_STATE_HOME",
+                state_home.to_str().expect("state home must be utf-8"),
+            )],
+        )
+    };
 
+    // 1. A leftover pid file does not get in the way.
+    let first = start();
     assert!(
-        !out.status.success(),
-        "expected `daemon --config ...` to refuse to start with an existing pid file, but it \
-         succeeded with stdout:\n{}",
-        String::from_utf8_lossy(&out.stdout),
+        first.status.success(),
+        "expected the daemon to start over a stale pid file, got stderr:\n{}",
+        String::from_utf8_lossy(&first.stderr),
     );
-    let stderr = String::from_utf8_lossy(&out.stderr);
+    let pid = poll_until(RELOAD_TIMEOUT, || {
+        let pid = fs::read_to_string(&pid_file).ok()?.trim().parse().ok()?;
+        (pid != STALE_PID).then_some(pid)
+    })
+    .expect("the daemon should replace the stale pid with its own");
+
+    // 2. A running daemon does. Judged only after the daemon is told to stop, so
+    // that a failure here does not leave a detached process behind.
+    let second = start();
+
+    // 3. Shutting down removes the file. The sleep lets the daemon install its
+    // signal handlers first, as in `daemon_exits_gracefully_on_sigterm`.
+    std::thread::sleep(Duration::from_millis(500));
+    // SAFETY: `pid` is the daemon started above, which still runs: nothing else
+    // has signalled it.
+    unsafe {
+        libc::kill(pid, libc::SIGTERM);
+    }
+    let removed = poll_until(RELOAD_TIMEOUT, || (!pid_file.exists()).then_some(())).is_some();
+
+    let stderr = String::from_utf8_lossy(&second.stderr);
     assert!(
-        stderr.contains("pid file"),
-        "expected the error to mention the pre-existing pid file, got stderr:\n{stderr}",
+        !second.status.success() && stderr.contains("already running"),
+        "expected a second daemon to be refused while the first one runs, got {} and \
+         stderr:\n{stderr}",
+        second.status,
+    );
+    assert!(
+        removed,
+        "expected the daemon to remove its pid file on shutdown"
     );
 }
 
