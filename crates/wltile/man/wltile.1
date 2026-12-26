@@ -1,0 +1,322 @@
+'\" t
+.\" Manual page for wltile(1). The line above asks man(1) to run tbl(1).
+.\" Preview with: man -l crates/wltile/man/wltile.1
+.TH WLTILE 1 2026-12-26 wltile "User Commands"
+.SH NAME
+wltile \- manage outputs on wlroots based Wayland compositors
+.SH SYNOPSIS
+.nh
+.ad l
+.B wltile
+.RB [ \-v ]...\&
+.B list
+.br
+.B wltile
+.RB [ \-v ]...\&
+.B show
+.RI [ OUTPUT ]
+.br
+.B wltile
+.RB [ \-v ]...\&
+.B position
+.I TARGET_OUTPUT RELATION REFERENCE_OUTPUT
+.RI [ ALIGNMENT ]
+.br
+.B wltile
+.RB [ \-v ]...\&
+.B set
+.I TARGET_OUTPUT PROPERTY VALUE
+.br
+.B wltile
+.RB [ \-v ]...\&
+.B daemon
+.RB [ \-c
+.IR CONFIG ]
+.RB [ \-l
+.IR LOG ]
+.RB [ \-e
+.IR ERR ]
+.RB [ \-d ]
+.br
+.B wltile help
+.RI [ COMMAND ]
+.ad b
+.hy
+.SH DESCRIPTION
+.B wltile
+lists the connected outputs (displays), positions them relative to one another,
+and sets their mode, scale, rotation and enabled state.
+It works either through one-shot commands or as a daemon that applies a
+configuration file whenever outputs change.
+.PP
+The compositor has to support version 4 of the
+.B zwlr_output_manager_v1
+Wayland protocol.
+.SS Naming an output
+Wherever a command or the configuration file takes an output, it is matched
+against the connected outputs in this order:
+.IP 1. 4
+the exact name, such as
+.BR eDP\-1 ;
+.IP 2. 4
+the exact serial number;
+.IP 3. 4
+any part of the make, ignoring case, such as
+.BR dell .
+.PP
+If several outputs match, the command fails and names them.
+Use a name or a serial number to tell them apart.
+.B wltile list
+prints all three.
+.SH OPTIONS
+.TP
+.B \-v
+Log more.
+Give it once for informational messages, twice for debugging and three times for
+tracing.
+Only errors are logged by default.
+This option goes before the command:
+.BR "wltile \-v daemon" .
+.TP
+.BR \-h ", " \-\-help
+Print help.
+Also accepted after a command.
+.SH COMMANDS
+.SS list
+List all connected outputs with their serial number, make, model, size, scale,
+refresh rate and position.
+Disabled outputs are marked
+.BR (disabled) .
+.SS "show \fR[\fIOUTPUT\fR]"
+With
+.IR OUTPUT ,
+print the details of that output and the modes it supports.
+Modes are numbered from the highest resolution and refresh rate to the lowest;
+.B >
+marks the current mode and
+.B (*)
+the preferred one.
+The number is what
+.B set mode
+takes.
+.PP
+Without
+.IR OUTPUT ,
+draw the name of each output on that output, and wait for a key press.
+.SS "position \fITARGET_OUTPUT RELATION REFERENCE_OUTPUT \fR[\fIALIGNMENT\fR]"
+Place
+.I TARGET_OUTPUT
+next to
+.IR REFERENCE_OUTPUT .
+.I RELATION
+is the side it goes on, and
+.I ALIGNMENT
+the edges that line up:
+.PP
+.TS
+tab(|);
+lb lb lb
+l l l.
+Relation|Alignment|Default
+left\-of, right\-of|align\-top, align\-bottom|align\-bottom
+top\-of, bottom\-of|align\-left, align\-right|align\-left
+.TE
+.PP
+Any other combination is rejected.
+.PP
+The whole layout is then shifted so that it starts at (0, 0), which can change
+the coordinates of outputs not named in the command.
+.SS "set \fITARGET_OUTPUT PROPERTY VALUE\fR"
+Set one property of an output.
+.I PROPERTY
+is one of:
+.TP
+.B mode
+The number of a mode, as listed by
+.BI "wltile show " OUTPUT\fR.
+.TP
+.B scale
+The scale factor, such as
+.B 2
+or
+.BR 1.5 .
+.TP
+.B rotation
+The rotation in degrees, a multiple of 90.
+Positive values rotate the image clockwise, negative values counter-clockwise.
+Put
+.B \-\-
+before a negative value, so that it is not taken for an option.
+.TP
+.B active
+.B true
+to enable the output,
+.B false
+to disable it.
+.SS daemon
+Run in the background and apply the configuration file at startup, whenever an
+output is connected, removed or reconfigured, and on
+.BR SIGHUP .
+If no compositor is reachable at startup, the daemon waits for one.
+.TP
+.BR \-c ", " \-\-config " \fICONFIG\fR"
+Read this configuration file, which has to exist.
+Without this option the default file is used, and created empty if missing.
+.TP
+.BR \-l ", " \-\-log " \fILOG\fR"
+Write log messages, errors included, to this file.
+It is truncated at every start.
+.TP
+.BR \-e ", " \-\-err " \fIERR\fR"
+Write the standard error of the daemon to this file.
+It is truncated at every start.
+.TP
+.BR \-d ", " \-\-systemd
+Stay in the foreground, for use in a
+.BR systemd (1)
+service.
+Logs go to the standard output, no PID file is written, and
+.B \-\-log
+and
+.B \-\-err
+have no effect.
+.SS "help \fR[\fICOMMAND\fR]"
+Print help for
+.BR wltile ,
+or for one command.
+.SH CONFIGURATION FILE
+The daemon reads a TOML file with one table per output.
+The table name is matched as described in
+.BR "Naming an output" ;
+quote it if it contains anything other than letters, digits, dashes and
+underscores.
+All keys are optional:
+.TP
+.BR scale ", " mode ", " rotation
+Numbers, with the same meaning as for the
+.B set
+command.
+.TP
+.B position
+A string of the form
+.RI \(dq "RELATION REFERENCE_OUTPUT ALIGNMENT" \(dq,
+with the same values as for the
+.B position
+command.
+.I ALIGNMENT
+is required here, and
+.I REFERENCE_OUTPUT
+cannot contain spaces.
+.PP
+Outputs cannot be enabled or disabled from the file.
+.PP
+A table is skipped when its output, or the reference output of its position, is
+not connected or matches several outputs.
+If the file is invalid, the error is logged and nothing is applied until the
+next reload.
+.SH SIGNALS
+The daemon handles these signals:
+.TP
+.B SIGHUP
+Reload and apply the configuration file.
+While waiting for a compositor, try to connect again right away.
+.TP
+.BR SIGTERM ", " SIGINT ", " SIGQUIT
+Shut down.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+The command failed; the reason is printed on the standard error.
+.TP
+.B 2
+The command line is invalid.
+.SH ENVIRONMENT
+.TP
+.B WAYLAND_DISPLAY
+The Wayland display to connect to.
+.TP
+.BR XDG_CONFIG_HOME ", " XDG_STATE_HOME ", " XDG_RUNTIME_DIR
+Base directories of the files below.
+The first two default to
+.I \(ti/.config
+and
+.IR \(ti/.local/state .
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/wltile/config.toml
+Default configuration file.
+.TP
+.I $XDG_STATE_HOME/wltile/logs.log
+Default log file.
+.TP
+.I $XDG_STATE_HOME/wltile/errors.log
+Default error log file.
+.TP
+.I $XDG_RUNTIME_DIR/wltile/daemon.pid
+PID file of the daemon, or
+.I daemon.pid
+in the temporary directory if the runtime directory is not usable.
+It is not removed when the daemon stops, and the daemon refuses to start while
+it exists: make sure no daemon is running, then delete it.
+.SH EXAMPLES
+Put a Dell monitor to the left of the laptop screen, bottom edges aligned:
+.PP
+.RS 4
+.EX
+wltile position dell left\-of eDP\-1
+.EE
+.RE
+.PP
+Look up the modes of an output, then pick one:
+.PP
+.RS 4
+.EX
+wltile show DP\-2
+wltile set DP\-2 mode 1
+.EE
+.RE
+.PP
+Rotate an output counter-clockwise:
+.PP
+.RS 4
+.EX
+wltile set DP\-2 rotation \-\- \-90
+.EE
+.RE
+.PP
+Reload the configuration of a running daemon:
+.PP
+.RS 4
+.EX
+kill \-HUP \(dq$(cat \(dq$XDG_RUNTIME_DIR/wltile/daemon.pid\(dq)\(dq
+.EE
+.RE
+.PP
+A configuration file for a laptop used at home and at the office:
+.PP
+.RS 4
+.EX
+# this laptop
+[eDP\-1]
+scale = 2
+
+# the screen at home
+[dell]
+position = \(dqleft\-of eDP\-1 align\-bottom\(dq
+
+# a vertical screen at the office, by serial number
+[B5BTNH3]
+position = \(dqtop\-of eDP\-1 align\-right\(dq
+rotation = \-270
+.EE
+.RE
+.SH BUGS
+Report bugs at
+.UR https://github.com/kdehairy/wltile/issues
+.UE .
+.SH SEE ALSO
+.BR sway (1),
+.BR sway\-output (5)
