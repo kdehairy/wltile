@@ -59,7 +59,15 @@ impl Paths {
                         path.display()
                     ))?;
                 }
-                path
+                // Detaching moves the daemon to another working directory, and the
+                // file is read again on every reload. Not `canonicalize`: a symlink
+                // has to stay one, so that repointing it takes effect on a reload.
+                std::path::absolute(&path).map_err(|err| {
+                    format!(
+                        "failed to make the config path '{}' absolute: {err}",
+                        path.display()
+                    )
+                })?
             }
             None => default_config(dirs)?,
         };
@@ -303,6 +311,23 @@ mod tests {
         assert!(
             !config.exists(),
             "refusing to start must not leave an empty config file behind"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn makes_a_relative_config_path_absolute() {
+        let root = scratch("wltile-daemon-paths-relative-config");
+
+        // Cargo runs the tests from the package root, where the manifest is.
+        let paths = Paths::resolve(&dirs_in(&root), Some("Cargo.toml"), None, None)
+            .expect("a relative path to an existing file is a config file");
+
+        assert_eq!(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
+            paths.config,
+            "the path still has to name the same file once the daemon has moved elsewhere"
         );
 
         let _ = fs::remove_dir_all(&root);

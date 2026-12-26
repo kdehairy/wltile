@@ -5,6 +5,10 @@
 ### Added
 - A `wltile(1)` man page, installed by the AUR package.
 
+### Fixed
+- `wltile daemon --config` with a relative path reading the file from the temp directory, where the
+  daemon moves when it detaches, instead of from where it was launched.
+
 ## [v1.7.0]
 Released with `wltile-core` v0.5.0. Versions 1.5.0 and 1.6.0 of `wltile`, and 0.3.0 and 0.4.0 of
 `wltile-core`, were skipped and never published.
