@@ -23,7 +23,7 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 ///
 /// `f` is always evaluated at least once, and once more after the final sleep,
 /// so a condition that becomes true exactly at the deadline is still observed.
-fn poll_until<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T> {
+pub fn poll_until<T>(timeout: Duration, mut f: impl FnMut() -> Option<T>) -> Option<T> {
     let deadline = Instant::now()
         .checked_add(timeout)
         .expect("poll timeout overflows the clock");

@@ -9,6 +9,8 @@
 - `wltile daemon --config` with a relative path reading the file from the temp directory, where the
   daemon moves when it detaches, instead of from where it was launched.
 - `wltile set <output> rotation -90` being rejected as an unknown option unless written as `-- -90`.
+- `wltile daemon` refusing to start after an earlier daemon had stopped, until its pid file was
+  deleted by hand. The file is removed on shutdown, and one left behind by a crash is ignored.
 
 ## [v1.7.0]
 Released with `wltile-core` v0.5.0. Versions 1.5.0 and 1.6.0 of `wltile`, and 0.3.0 and 0.4.0 of

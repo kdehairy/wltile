@@ -256,8 +256,8 @@ Default error log file.
 PID file of the daemon, or
 .I daemon.pid
 in the temporary directory if the runtime directory is not usable.
-It is not removed when the daemon stops, and the daemon refuses to start while
-it exists: make sure no daemon is running, then delete it.
+The daemon keeps it locked while running, which stops a second one from
+starting, and removes it when it shuts down.
 .SH EXAMPLES
 Put a Dell monitor to the left of the laptop screen, bottom edges aligned:
 .PP
